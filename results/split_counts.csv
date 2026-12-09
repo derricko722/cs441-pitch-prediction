@@ -1,0 +1,9 @@
+split,pool,pitches,pitchers
+post,broad only,9760,107
+post,core,690,7
+test,broad only,206077,411
+test,core,24062,30
+train,broad only,1714400,666
+train,core,245310,30
+val,broad only,339496,471
+val,core,40191,30

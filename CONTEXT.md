@@ -72,6 +72,9 @@ Train plus validation; the only data any choice may look at.
 A feature computed only from games on dates before the pitch's game.
 _Avoid_: prior, rolling stat
 
+**Feature group**:
+One of five sets of inputs: game situation, at-bat sequence, in-game, pitcher history, batter history; the units of the ablation.
+
 **League rate**:
 The all-pitcher, all-batter value of a rate over the same history, used to steady small samples.
 
