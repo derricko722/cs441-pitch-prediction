@@ -1,0 +1,7 @@
+kind,pitcher,date,inning,count,outs,runners on,score diff,previous pitch,actual,model top 3
+confident and right,"Gilbert, Logan",2026-09-22,1,0-0,0,1B,-1,none (none),FF,"FF 63%, SL 28%, ST 4%"
+confident and right,"Kremer, Dean",2026-09-08,1,1-1,2,2B,1,FS (ball),FS,"FS 61%, FF 18%, CU 11%"
+two strikes,"Castillo, Luis",2026-08-06,4,3-2,2,2B 3B,2,CH (ball),FF,"FF 58%, SL 23%, CH 12%"
+two strikes,"Peralta, Freddy",2026-08-10,2,1-2,2,none,-1,CH (foul),FF,"FF 40%, ST 25%, CH 15%"
+wrong,"Ryan, Joe",2026-07-20,3,0-0,0,none,-5,none (none),ST,"FF 44%, ST 24%, FS 14%"
+wrong,"Castillo, Luis",2026-07-28,1,0-2,1,none,-1,CH (foul),CH,"FF 41%, CH 27%, SL 26%"
