@@ -77,7 +77,7 @@ def _preprocessor(kind: str, cat_cols: list[str], num_cols: list[str]) -> Column
 class SklearnModel:
     """A scikit-learn classifier behind the preprocessing it needs."""
 
-    def __init__(self, name: str, classes, cat_cols, num_cols):
+    def __init__(self, name: str, classes, cat_cols, num_cols, params: dict | None = None):
         self.classes = list(classes)
         estimator, kind = {
             "nb": (MultinomialNB(alpha=1.0), "binned"),
@@ -86,6 +86,7 @@ class SklearnModel:
             "forest": (RandomForestClassifier(n_estimators=100, min_samples_leaf=50, max_features="sqrt",
                                               n_jobs=-1, random_state=0), "ordinal"),
         }[name]
+        estimator.set_params(**(params or {}))  # hyperparameter overrides (tune.py)
         self.pipe = Pipeline([("prep", _preprocessor(kind, cat_cols, num_cols)), ("model", estimator)])
 
     def fit(self, X, y):
@@ -105,10 +106,15 @@ class SklearnModel:
 class LightGBMModel:
     """LightGBM with native categorical features and early stopping on validation log loss."""
 
-    def __init__(self, classes, cat_cols, num_cols, n_estimators: int | None = None):
+    DEFAULTS = {"learning_rate": 0.05, "num_leaves": 63, "min_child_samples": 100, "subsample": 0.8,
+                "subsample_freq": 1, "colsample_bytree": 0.8, "reg_lambda": 1.0}
+
+    def __init__(self, classes, cat_cols, num_cols, n_estimators: int | None = None,
+                 params: dict | None = None):
         self.classes = list(classes)
         self.cat_cols, self.num_cols = cat_cols, num_cols
         self.n_estimators = n_estimators  # fixed tree count (phase 2, D28); None = early stopping
+        self.params = {**self.DEFAULTS, **(params or {})}  # overrides come from tune.py
 
     def _frame(self, X):
         df = X[self.cat_cols + self.num_cols].copy()
@@ -120,8 +126,7 @@ class LightGBMModel:
         self.categories_ = {c: sorted(X[c].astype(str).unique()) for c in self.cat_cols}
         code = {c: i for i, c in enumerate(self.classes)}
         self.model = lgb.LGBMClassifier(
-            objective="multiclass", learning_rate=0.05, num_leaves=63, min_child_samples=100,
-            subsample=0.8, subsample_freq=1, colsample_bytree=0.8, reg_lambda=1.0,
+            objective="multiclass", **self.params,
             n_estimators=self.n_estimators or 3000, verbose=-1, random_state=0)
         kwargs = {}
         if self.n_estimators is None:
