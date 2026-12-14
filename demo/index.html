@@ -1,0 +1,1202 @@
+<title>Call the Pitch</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a 3D umpire's-eye view of the plate on the left, scouting panels on the right;
+   stacks on phones. Single committed look: a night game under stadium lights. */
+:root {
+  color-scheme: dark;
+  --night: #0a1322;
+  --panel: #121e33;
+  --panel-2: #192840;
+  --line: #2a3c5c;
+  --chalk: #eef2f8;
+  --muted: #9aa8c0;
+  --accent: #ff6a3d;
+  --good: #3fc28f;
+  --bad: #ef5a5f;
+  --font-display: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Barlow", "Helvetica Neue", Arial, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+html, body { height: 100%; }
+body { background: var(--night); color: var(--chalk); font-family: var(--font-body); font-size: 15px; line-height: 1.4; }
+.app {
+  max-width: 1360px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px;
+  padding-block: 16px 24px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+header.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+.brand { font-family: var(--font-display); font-weight: 700; font-size: 30px; letter-spacing: 0.02em; text-transform: uppercase; }
+.brand span { color: var(--accent); }
+.gameline { color: var(--muted); font-size: 14px; }
+.gameline b { color: var(--chalk); font-weight: 600; }
+
+.grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 960px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+.stage {
+  position: relative; border-radius: 14px; overflow: hidden; background: #050b16; border: 1px solid var(--line);
+  aspect-ratio: 16 / 10; max-width: 100%;
+}
+.stage canvas, .stage svg.overlay { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.stage svg.overlay { pointer-events: none; }
+.zone-cell { pointer-events: auto; cursor: pointer; }
+.zone-cell:focus-visible { outline: none; }
+.zone-cell:focus-visible polygon { stroke: var(--chalk); stroke-width: 3; }
+.loading {
+  position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted);
+  font-family: var(--font-display); font-size: 20px; letter-spacing: 0.06em; text-transform: uppercase;
+}
+
+.scorebug {
+  position: absolute; top: 12px; left: 12px; display: flex; align-items: stretch;
+  background: rgba(8, 15, 28, 0.88); border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
+  font-family: var(--font-display); font-size: 18px; font-weight: 600;
+}
+.scorebug > div { padding: 6px 10px; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.scorebug .teams div { display: flex; gap: 10px; justify-content: space-between; min-width: 72px; }
+.scorebug .teams .num { font-family: var(--font-data); font-weight: 500; font-size: 15px; }
+.scorebug .inning, .scorebug .bases, .scorebug .count { border-left: 1px solid var(--line); align-items: center; }
+.scorebug .inning { font-size: 20px; }
+.scorebug .count .big { font-family: var(--font-data); font-size: 18px; font-weight: 500; }
+.dots { display: flex; gap: 4px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--muted); }
+.dot.on { background: var(--accent); border-color: var(--accent); }
+
+.speedo {
+  position: absolute; top: 12px; right: 12px; padding: 8px 12px; border-radius: 10px; text-align: right;
+  background: rgba(8, 15, 28, 0.88); border: 1px solid var(--line);
+}
+.speedo .mph { font-family: var(--font-data); font-size: 26px; font-weight: 500; line-height: 1; }
+.speedo .lbl { font-family: var(--font-display); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+.banner {
+  position: absolute; left: 12px; right: 12px; bottom: 12px; padding: 8px 14px; border-radius: 10px;
+  background: rgba(8, 15, 28, 0.9); border: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+}
+.banner .pitch { font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: 0.01em; }
+.banner .des { flex-basis: 100%; color: var(--muted); font-size: 14px; }
+.banner .prompt { color: var(--muted); font-size: 14px; }
+.banner .spacer { flex: 1; }
+.banner .btn { padding: 6px 12px; font-size: 14px; }
+
+@media (max-width: 640px) {
+  .stage { aspect-ratio: 4 / 3; }
+  .speedo { display: none; }                       /* speed is repeated in the banner */
+  .scorebug { top: 6px; left: 6px; font-size: 13px; border-radius: 8px; }
+  .scorebug > div { padding: 3px 6px; }
+  .scorebug .teams div { min-width: 50px; gap: 6px; }
+  .scorebug .teams .num, .scorebug .count .big { font-size: 12px; }
+  .scorebug .inning { font-size: 14px; }
+  .scorebug .bases svg { width: 26px; height: 21px; }
+  .banner { left: 6px; right: 6px; bottom: 6px; padding: 5px 8px; gap: 4px 8px; flex-wrap: nowrap; }
+  .banner .pitch { font-size: 16px; white-space: nowrap; }
+  .banner .des, .banner .spacer, .banner .meta { display: none; }
+  .banner .btn { margin-left: auto; white-space: nowrap; }
+  .banner .btn { padding: 3px 8px; font-size: 12px; }
+}
+
+.side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.card h2 {
+  margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 15px; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 8px;
+}
+.matchup { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+.matchup .who { font-family: var(--font-display); font-size: 22px; font-weight: 600; line-height: 1.1; }
+.matchup .role { color: var(--muted); font-size: 13px; }
+.matchup .vs { color: var(--muted); font-family: var(--font-display); font-size: 16px; }
+.matchup .right { text-align: right; }
+.meta { color: var(--muted); font-size: 13px; font-family: var(--font-data); }
+
+.toggle { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-body); font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--muted); cursor: pointer; }
+.toggle input { accent-color: var(--accent); }
+
+.bars { display: flex; flex-direction: column; gap: 7px; }
+.bar-row { display: grid; grid-template-columns: 58px minmax(0, 1fr) 52px; align-items: center; gap: 8px; font-size: 13px; }
+.bar-row .code { font-family: var(--font-data); font-weight: 500; display: flex; align-items: center; gap: 5px; }
+.swatch { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.track { position: relative; height: 14px; background: var(--panel-2); border-radius: 4px; }
+.fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--accent); }
+.tick { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--chalk); opacity: 0.75; }
+.bar-row .pct { font-family: var(--font-data); text-align: right; font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 12px; }
+.legend i { display: inline-block; vertical-align: middle; margin-right: 5px; }
+.legend .lf { width: 14px; height: 8px; border-radius: 2px; background: var(--accent); }
+.legend .lt { width: 2px; height: 12px; background: var(--chalk); }
+.hidden-note { color: var(--muted); font-size: 13px; padding: 10px; border: 1px dashed var(--line); border-radius: 8px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  font: 500 14px var(--font-data); color: var(--chalk); background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: 999px; padding: 6px 11px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+}
+.chip:hover { border-color: var(--muted); }
+.chip[aria-pressed="true"] { border-color: var(--accent); background: rgba(255, 106, 61, 0.16); }
+.chip:disabled { cursor: default; opacity: 0.6; }
+.chip:focus-visible, .btn:focus-visible, select:focus-visible { outline: 2px solid var(--chalk); outline-offset: 2px; }
+.hint { color: var(--muted); font-size: 13px; }
+.hint b { color: var(--chalk); font-weight: 600; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn {
+  font: 600 16px var(--font-display); letter-spacing: 0.06em; text-transform: uppercase; border-radius: 10px;
+  padding: 10px 16px; border: 1px solid var(--line); background: var(--panel-2); color: var(--chalk); cursor: pointer;
+}
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--night); flex: 1; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+
+.verdicts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.verdict { background: var(--panel-2); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.verdict .who { font-family: var(--font-display); font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.verdict .line { font-family: var(--font-data); font-size: 13px; }
+.ok { color: var(--good); }
+.no { color: var(--bad); }
+
+.ab-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.ab-list li { display: grid; grid-template-columns: 22px 34px 56px minmax(0, 1fr); gap: 6px; font-size: 13px; align-items: center; }
+.ab-list .n { font-family: var(--font-data); color: var(--muted); }
+.ab-list .t { font-family: var(--font-data); display: flex; align-items: center; gap: 5px; }
+.ab-list .v { font-family: var(--font-data); color: var(--muted); font-variant-numeric: tabular-nums; }
+.ab-list .r { overflow-wrap: anywhere; }
+.ab-list li.empty { display: block; color: var(--muted); font-size: 13px; }
+
+footer.tally {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px;
+}
+.score-grid { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.score-grid div { display: flex; flex-direction: column; }
+.score-grid .k { font-family: var(--font-display); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.score-grid .v { font-family: var(--font-data); font-size: 16px; font-variant-numeric: tabular-nums; }
+.nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+select {
+  font: 500 14px var(--font-body); color: var(--chalk); background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: 8px; padding: 8px 10px; max-width: 100%;
+}
+.foot-note { color: var(--muted); font-size: 12px; }
+</style>
+
+<div class="app">
+  <header class="top">
+    <div class="brand">Call <span>the</span> Pitch</div>
+    <div class="gameline" id="gameline"></div>
+  </header>
+
+  <div class="grid">
+    <section class="stage" id="stage" aria-label="Umpire's view of the plate">
+      <canvas id="view" aria-hidden="true"></canvas>
+      <svg class="overlay" id="overlay" aria-label="Strike zone with the model's zone probabilities"></svg>
+      <div class="loading" id="loading">Loading the ballpark…</div>
+      <div class="scorebug" id="scorebug"></div>
+      <div class="speedo" id="speedo" hidden><div class="mph" id="mph"></div><div class="lbl">mph</div></div>
+      <div class="banner" id="banner" aria-live="polite"></div>
+    </section>
+
+    <aside class="side">
+      <div class="card">
+        <div class="matchup" id="matchup"></div>
+        <div class="meta" id="pitchmeta"></div>
+      </div>
+
+      <div class="card">
+        <h2>Model read
+          <label class="toggle" for="showModel"><input type="checkbox" id="showModel" checked> Show before the pitch</label>
+        </h2>
+        <div id="modelBlock"></div>
+      </div>
+
+      <div class="card">
+        <h2>Your call</h2>
+        <div class="chips" id="typeChips" role="group" aria-label="Pitch type guess"></div>
+        <div class="hint" id="zoneHint"></div>
+        <div class="actions">
+          <button class="btn primary" id="throwBtn" type="button">Throw pitch</button>
+          <button class="btn" id="nextBtn" type="button">Next pitch</button>
+        </div>
+        <div class="verdicts" id="verdicts" hidden></div>
+      </div>
+
+      <div class="card">
+        <h2>This at-bat</h2>
+        <ul class="ab-list" id="abList"></ul>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="tally">
+    <div class="score-grid" id="tally"></div>
+    <div class="nav">
+      <button class="btn" id="prevBtn" type="button" aria-label="Previous pitch">Prev</button>
+      <select id="abSelect" aria-label="Jump to at-bat"></select>
+    </div>
+    <div class="foot-note" id="footnote"></div>
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="data.js"></script>
+<script>
+(function () {
+  "use strict";
+  const D = window.DEMO_DATA;
+  const P = D.pitches;
+  const el = (id) => document.getElementById(id);
+  const api = (window.__demo = { ready: false, fps: 0, phase: "call", errors: [] });
+
+  // ------------------------------------------------------------------ constants
+  const SAVANT = { FF: "#d22d49", SI: "#fe9d00", FC: "#933f2c", SL: "#eee716", ST: "#ddb33a", CU: "#00d1ed",
+                   KC: "#6236cd", SV: "#93afd4", CH: "#1dbe3a", FS: "#3bacac", OTHER: "#8a94a6" };
+  const RESULT = { ball: "Ball", called_strike: "Called strike", swinging_strike: "Swinging strike",
+                   swinging_strike_blocked: "Swinging strike", foul: "Foul", foul_tip: "Foul tip",
+                   hit_into_play: "In play", blocked_ball: "Ball in the dirt", hit_by_pitch: "Hit by pitch",
+                   foul_bunt: "Foul bunt", missed_bunt: "Missed bunt", automatic_ball: "Automatic ball",
+                   automatic_strike: "Automatic strike" };
+  const SWINGS = ["swinging_strike", "swinging_strike_blocked", "foul", "foul_tip", "hit_into_play", "foul_bunt", "missed_bunt"];
+  const TEAM = {  // jersey, trim, cap
+    SEA: ["#f3f4f6", "#0c2c56", "#0c2c56"], HOU: ["#a8adb6", "#002d62", "#002d62"], NYY: ["#a8adb6", "#0c2340", "#0c2340"],
+    LAD: ["#f3f4f6", "#005a9c", "#005a9c"], BOS: ["#a8adb6", "#bd3039", "#0c2340"], ATL: ["#f3f4f6", "#ce1141", "#13274f"],
+  };
+  const teamColors = (t, home) => TEAM[t] || (home ? ["#f3f4f6", "#1e3a6b", "#1e3a6b"] : ["#a8adb6", "#1e3a6b", "#1e3a6b"]);
+
+  // Statcast frame (catcher's view): x right, y toward the mound, z up, feet.
+  // Scene frame: x right, y up, z toward the camera; home plate's back point at the origin.
+  const PLATE_FRONT = 17 / 12;           // Statcast reports plate_x / plate_z here (y = 17/12 ft)
+  const MOUND_H = 10 / 12, RUBBER = 60.5;
+  const HALF_PLATE = 0.83, OUTER_X = 1.6, OUTER_PAD = 0.75;
+  const DELIVERY = { release: 1.08 };   // seconds from the set position to ball release
+  const statcastToScene = (x, y, z) => new THREE.Vector3(x, z, -y);
+
+  let i = 0, phase = "call", guess = { type: null, zone: null }, showModel = true;
+  const outcomes = new Map();
+
+  const pct = (p) => (p * 100 >= 9.5 ? Math.round(p * 100) : (p * 100).toFixed(1)) + "%";
+  const argmax = (a) => a.reduce((b, v, j) => (v > a[b] ? j : b), 0);
+  const rank = (a, j) => a.filter((v) => v > a[j]).length;
+  const ordinal = (n) => n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th");
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const smooth = (t) => t * t * (3 - 2 * t);
+
+  // ------------------------------------------------------------------ physics
+  // Statcast's 9-parameter fit gives velocity and acceleration at y = 50 ft. We solve for the time
+  // the ball reaches the front of the plate, back out the position at y = 50, and replay the path
+  // from the release point, so speed, movement and location are this pitch's own.
+  function trajectory(p) {
+    const ph = p.actual.phys || {};
+    const need = ["vx0", "vy0", "vz0", "ax", "ay", "az", "release_pos_y"];
+    if (!need.every((k) => typeof ph[k] === "number")) return null;
+    const { vx0, vy0, vz0, ax, ay, az } = ph;
+    const timeAt = (y) => {
+      const disc = vy0 * vy0 - 2 * ay * (50 - y);
+      return disc < 0 ? null : (-vy0 - Math.sqrt(disc)) / ay;
+    };
+    const tPlate = timeAt(PLATE_FRONT), tRelease = timeAt(ph.release_pos_y);
+    if (tPlate === null || tRelease === null) return null;
+    const x0 = p.actual.x - vx0 * tPlate - 0.5 * ax * tPlate * tPlate;
+    const z0 = p.actual.z - vz0 * tPlate - 0.5 * az * tPlate * tPlate;
+    const at = (t) => statcastToScene(x0 + vx0 * t + 0.5 * ax * t * t, 50 + vy0 * t + 0.5 * ay * t * t, z0 + vz0 * t + 0.5 * az * t * t);
+    return { at, t0: tRelease, t1: tPlate, flight: tPlate - tRelease };
+  }
+
+  // ------------------------------------------------------------------ three.js scene
+  let renderer, scene, camera, pitcher, batter, bat, ball, ballTrail, clock;
+  const anim = { mode: "idle", t: 0, speed: 1, traj: null, swing: false, hit: null, crossed: false };
+
+  function canvasTexture(w, h, draw, repeat) {
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    draw(c.getContext("2d"), w, h);
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    t.anisotropy = 8;
+    if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
+    return t;
+  }
+
+  function fieldTexture() {
+    // 320 x 320 ft around the infield: x in [-160, 160], scene z in [-300, 20]
+    const S = 2048 / 320;
+    const P2 = (x, z) => [(x + 160) * S, (z + 300) * S];
+    return canvasTexture(2048, 2048, (g) => {
+      g.fillStyle = "#2f6a35"; g.fillRect(0, 0, 2048, 2048);
+      for (let k = 0; k < 40; k++) {                                  // mowing stripes
+        g.fillStyle = k % 2 ? "rgba(255,255,255,0.035)" : "rgba(0,0,0,0.05)";
+        g.fillRect(0, k * 52, 2048, 52);
+      }
+      const dirt = "#9a6a45";
+      g.fillStyle = dirt;                                             // infield dirt arc
+      const [mx, mz] = P2(0, -RUBBER);
+      g.save(); g.beginPath();
+      const [hx, hz] = P2(0, 0);
+      g.moveTo(hx, hz);
+      g.lineTo(...P2(-180, -180)); g.lineTo(...P2(180, -180)); g.closePath(); g.clip();
+      g.beginPath(); g.arc(mx, mz, 95 * S, 0, Math.PI * 2); g.fill(); g.restore();
+      const base = 90 / Math.SQRT2;                                    // infield grass inside the base paths
+      g.fillStyle = "#336f39";
+      g.beginPath();
+      g.moveTo(...P2(0, -9)); g.lineTo(...P2(base - 5, -base)); g.lineTo(...P2(0, -2 * base + 5)); g.lineTo(...P2(-base + 5, -base));
+      g.closePath(); g.fill();
+      g.fillStyle = dirt;
+      for (const [x, z, r] of [[0, -RUBBER, 9], [0, -0.7, 13], [base, -base, 7], [0, -2 * base, 7], [-base, -base, 7]]) {
+        const [cx, cz] = P2(x, z); g.beginPath(); g.arc(cx, cz, r * S, 0, Math.PI * 2); g.fill();
+      }
+      g.strokeStyle = "rgba(248,248,240,0.92)"; g.lineWidth = 0.25 * S;  // chalk
+      g.beginPath(); g.moveTo(...P2(0, 0)); g.lineTo(...P2(-170, -170)); g.moveTo(...P2(0, 0)); g.lineTo(...P2(170, -170)); g.stroke();
+      for (const side of [-1, 1]) {                                     // batter's boxes
+        const x0 = side * 1.21, x1 = side * 5.21;
+        const [ax, az] = P2(Math.min(x0, x1), -3.7), [bx, bz] = P2(Math.max(x0, x1), 2.3);
+        g.strokeRect(ax, az, bx - ax, bz - az);
+      }
+      const [c1x, c1z] = P2(-1.8, 2.3), [c2x, c2z] = P2(1.8, 10);       // catcher's box
+      g.beginPath(); g.moveTo(c1x, c1z); g.lineTo(c1x, c2z); g.lineTo(c2x, c2z); g.lineTo(c2x, c1z); g.stroke();
+    });
+  }
+
+  function crowdTexture() {
+    // Rows of seated fans: a shirt block and a head per seat, colors from a seeded random generator.
+    let seed = 7;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    return canvasTexture(1024, 256, (g, w, h) => {
+      g.fillStyle = "#0e1524"; g.fillRect(0, 0, w, h);
+      const shirts = ["#0c2c56", "#005c5c", "#c4ced4", "#e8e6df", "#3b4f7a", "#7a2e2e", "#2f3b52", "#d9a441", "#1d2a45", "#5b6b85"];
+      const skins = ["#e0b48f", "#c68e63", "#8d5a3b", "#f1c9a5", "#6b4530"];
+      for (let row = 0; row < 16; row++) {
+        const y = row * 16;
+        g.fillStyle = "#1a2234"; g.fillRect(0, y + 13, w, 3);            // seat row edge
+        for (let x = 0; x < w; x += 8) {
+          if (rnd() < 0.12) continue;                                   // empty seat
+          const dx = x + rnd() * 2;
+          g.fillStyle = shirts[Math.floor(rnd() * shirts.length)];
+          g.fillRect(dx, y + 6, 6, 7);
+          g.fillStyle = skins[Math.floor(rnd() * skins.length)];
+          g.beginPath(); g.arc(dx + 3, y + 4, 2.4, 0, Math.PI * 2); g.fill();
+        }
+      }
+    }, [10, 2]);
+  }
+
+  function glowTexture() {
+    return canvasTexture(128, 128, (g) => {
+      const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      r.addColorStop(0, "rgba(255,255,240,1)"); r.addColorStop(0.25, "rgba(255,250,225,0.55)"); r.addColorStop(1, "rgba(255,250,225,0)");
+      g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+    });
+  }
+
+  function ballTexture() {
+    return canvasTexture(256, 128, (g, w, h) => {
+      g.fillStyle = "#f7f5ee"; g.fillRect(0, 0, w, h);
+      g.strokeStyle = "#c2323a"; g.lineWidth = 3;
+      for (const off of [0, w / 2]) {
+        g.beginPath();
+        for (let x = 0; x <= w / 2; x += 2) {
+          const y = h / 2 + Math.sin((x / (w / 2)) * Math.PI * 2) * h * 0.28;
+          if (x === 0) g.moveTo(x + off, y); else g.lineTo(x + off, y);
+        }
+        g.stroke();
+      }
+    });
+  }
+
+  function buildStadium() {
+    scene.background = new THREE.Color("#060c19");
+    scene.fog = new THREE.Fog("#0a1426", 260, 900);
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16),
+      new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, map: canvasTexture(16, 256, (g, w, h) => {
+        const r = g.createLinearGradient(0, 0, 0, h);
+        r.addColorStop(0, "#03060d"); r.addColorStop(0.45, "#0b1830"); r.addColorStop(0.52, "#1b2d50"); r.addColorStop(1, "#0b1424");
+        g.fillStyle = r; g.fillRect(0, 0, w, h);
+      }) }));
+    scene.add(sky);
+
+    const outfield = new THREE.Mesh(new THREE.CircleGeometry(430, 96),
+      new THREE.MeshStandardMaterial({ color: "#2b6131", roughness: 0.95,
+        map: canvasTexture(512, 512, (g, w, h) => {
+          g.fillStyle = "#ffffff"; g.fillRect(0, 0, w, h);
+          for (let k = 0; k < 16; k++) { g.fillStyle = k % 2 ? "#f1f1f1" : "#dcdcdc"; g.fillRect(0, k * 32, w, 32); }
+        }, [14, 14]) }));
+    outfield.rotation.x = -Math.PI / 2; outfield.position.set(0, -0.02, -200); outfield.receiveShadow = true;
+    scene.add(outfield);
+
+    const infield = new THREE.Mesh(new THREE.PlaneGeometry(320, 320),
+      new THREE.MeshStandardMaterial({ map: fieldTexture(), roughness: 0.92 }));
+    infield.rotation.x = -Math.PI / 2; infield.position.set(0, 0, -140); infield.receiveShadow = true;
+    scene.add(infield);
+
+    const track = new THREE.Mesh(new THREE.RingGeometry(380, 398, 96, 1, Math.PI * 0.25, Math.PI * 0.5),
+      new THREE.MeshStandardMaterial({ color: "#7a5236", roughness: 1 }));
+    track.rotation.x = -Math.PI / 2; track.position.y = 0.01; scene.add(track);
+
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(398, 398, 11, 96, 1, true, Math.PI * 0.75, Math.PI * 0.5),
+      new THREE.MeshStandardMaterial({ color: "#16351f", roughness: 0.8, side: THREE.DoubleSide }));
+    wall.position.y = 5.5; scene.add(wall);
+    const crowd = crowdTexture();
+    for (let tier = 0; tier < 3; tier++) {
+      const r = 420 + tier * 45, hgt = 38;
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(r, r, hgt, 96, 1, true, Math.PI * 0.38, Math.PI * 1.24),
+        new THREE.MeshStandardMaterial({ map: crowd, side: THREE.DoubleSide, roughness: 1, emissive: "#0b1222", emissiveIntensity: 0.6 }));
+      stand.position.y = 14 + tier * 34; scene.add(stand);
+    }
+    const glow = glowTexture();
+    for (const ang of [-0.95, -0.35, 0.35, 0.95]) {                  // light towers
+      const r = 520, x = Math.sin(ang) * r, z = -Math.cos(ang) * r - 60;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.5, 150, 8), new THREE.MeshStandardMaterial({ color: "#1b2537" }));
+      pole.position.set(x, 75, z); scene.add(pole);
+      const bank = new THREE.Mesh(new THREE.BoxGeometry(34, 14, 2), new THREE.MeshBasicMaterial({ color: "#fffbe6" }));
+      bank.position.set(x, 158, z); bank.lookAt(0, 0, 0); scene.add(bank);
+      const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: "#fff7dd", transparent: true, depthWrite: false, fog: false }));
+      spr.position.set(x, 158, z); spr.scale.set(140, 140, 1); scene.add(spr);
+    }
+
+    const mound = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 9, MOUND_H, 48),
+      new THREE.MeshStandardMaterial({ color: "#7d5135", roughness: 1 }));
+    mound.position.set(0, MOUND_H / 2, -RUBBER); mound.receiveShadow = true; scene.add(mound);
+    const rubber = new THREE.Mesh(new THREE.BoxGeometry(2, 0.06, 0.5), new THREE.MeshStandardMaterial({ color: "#f4f2ea" }));
+    rubber.position.set(0, MOUND_H + 0.03, -RUBBER); scene.add(rubber);
+
+    const shape = new THREE.Shape();                                  // home plate
+    shape.moveTo(-0.708, PLATE_FRONT); shape.lineTo(0.708, PLATE_FRONT); shape.lineTo(0.708, 0.708);
+    shape.lineTo(0, 0); shape.lineTo(-0.708, 0.708); shape.closePath();
+    const plate = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ color: "#f4f2ea", roughness: 0.6 }));
+    plate.rotation.x = -Math.PI / 2; plate.position.y = 0.02; plate.receiveShadow = true; scene.add(plate);
+  }
+
+  // ------------------------------------------------------------------ athletes (two-bone IK rigs)
+  const DOWN = new THREE.Vector3(0, -1, 0);
+  function makeAthlete(colors, opts) {
+    const [jersey, trim, cap] = colors;
+    const skinM = new THREE.MeshStandardMaterial({ color: opts.skin || "#c79a74", roughness: 0.65 });
+    const jerseyM = new THREE.MeshStandardMaterial({ color: jersey, roughness: 0.75 });
+    const trimM = new THREE.MeshStandardMaterial({ color: trim, roughness: 0.6 });
+    const pantsM = new THREE.MeshStandardMaterial({ color: jersey, roughness: 0.8 });
+    const shoeM = new THREE.MeshStandardMaterial({ color: "#14161c", roughness: 0.5 });
+    const underM = new THREE.MeshStandardMaterial({ color: trim, roughness: 0.7 });            // long-sleeve undershirt
+    const gloveM = new THREE.MeshStandardMaterial({ color: opts.helmet ? "#1b1d24" : opts.skin || "#c79a74", roughness: 0.6 });
+    const capM = new THREE.MeshStandardMaterial({ color: cap, roughness: 0.55, metalness: opts.helmet ? 0.25 : 0 });
+    const mesh = (geo, mat, parent, pos) => {
+      const m = new THREE.Mesh(geo, mat); m.castShadow = true; if (pos) m.position.set(...pos); parent.add(m); return m;
+    };
+    const capsule = (r, len) => new THREE.CapsuleGeometry(r, Math.max(0.01, len - 2 * r), 6, 14);
+
+    const root = new THREE.Group();
+    const hips = new THREE.Group(); root.add(hips);
+    mesh(capsule(0.42, 1.0).rotateZ(Math.PI / 2), pantsM, hips, [0, 0.02, 0]).scale.set(1, 1, 0.8);
+    mesh(new THREE.TorusGeometry(0.43, 0.06, 8, 24).rotateX(Math.PI / 2), trimM, hips, [0, 0.22, 0]).scale.set(1.05, 1, 0.82);
+    const spine = new THREE.Group(); spine.position.y = 0.2; hips.add(spine);
+    const torso = mesh(capsule(0.5, 1.75), jerseyM, spine, [0, 0.78, 0]); torso.scale.set(1.05, 1, 0.68);
+    mesh(new THREE.BoxGeometry(0.06, 1.2, 0.02), trimM, spine, [0, 0.85, 0.345]);          // placket
+    const head = new THREE.Group(); head.position.y = 1.78; spine.add(head);
+    mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.25, 12), skinM, head, [0, 0.05, 0]);       // neck
+    mesh(new THREE.SphereGeometry(0.34, 24, 18), skinM, head, [0, 0.42, 0.02]).scale.set(0.92, 1.08, 0.98);
+    if (opts.helmet) {
+      mesh(new THREE.SphereGeometry(0.39, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), capM, head, [0, 0.47, 0]);
+      mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.04, 24, 1, false, -Math.PI * 0.35, Math.PI * 0.7), capM, head, [0, 0.42, 0.1]);
+    } else {
+      mesh(new THREE.SphereGeometry(0.37, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), capM, head, [0, 0.5, 0]);
+      mesh(new THREE.BoxGeometry(0.46, 0.035, 0.36), capM, head, [0, 0.52, 0.42]);
+    }
+
+    function limb(parent, at, l1, l2, r1, r2, m1, m2, endFn) {
+      const upper = new THREE.Group(); upper.position.set(...at); parent.add(upper);
+      mesh(capsule(r1, l1), m1, upper, [0, -l1 / 2, 0]);
+      const lower = new THREE.Group(); lower.position.y = -l1; upper.add(lower);
+      mesh(capsule(r2, l2), m2, lower, [0, -l2 / 2, 0]);
+      const end = new THREE.Group(); end.position.y = -l2; lower.add(end);
+      if (endFn) endFn(end);
+      return { upper, lower, end, l1, l2 };
+    }
+    const hand = (glove) => (end) => {
+      if (glove) mesh(new THREE.SphereGeometry(0.27, 16, 12), new THREE.MeshStandardMaterial({ color: "#5b3a1e", roughness: 0.7 }), end, [0, -0.12, 0.05]).scale.set(1, 1.2, 0.6);
+      else mesh(new THREE.SphereGeometry(0.14, 14, 10), gloveM, end, [0, -0.08, 0]).scale.set(1, 1.15, 0.8);
+    };
+    const foot = (end) => {
+      const f = new THREE.Group(); end.add(f);
+      mesh(new THREE.BoxGeometry(0.34, 0.2, 0.86), shoeM, f, [0, -0.06, 0.2]);
+      return f;
+    };
+    const armR = limb(spine, [-0.6, 1.48, 0], 1.08, 1.0, 0.16, 0.13, underM, underM, hand(opts.glove === "R"));
+    const armL = limb(spine, [0.6, 1.48, 0], 1.08, 1.0, 0.16, 0.13, underM, underM, hand(opts.glove === "L"));
+    for (const arm of [armR, armL]) {                                    // short jersey sleeve and shoulder cap
+      mesh(new THREE.SphereGeometry(0.25, 16, 12), jerseyM, arm.upper, [0, -0.02, 0]);
+      mesh(new THREE.CylinderGeometry(0.23, 0.2, 0.5, 14), jerseyM, arm.upper, [0, -0.3, 0]);
+    }
+    if (opts.helmet) mesh(new THREE.CapsuleGeometry(0.16, 0.22, 4, 10), new THREE.MeshStandardMaterial({ color: "#1b1d24", roughness: 0.4 }),
+                          armL.lower, [0, -0.08, 0]);                    // elbow guard on the front arm
+    let footR, footL;
+    const legR = limb(hips, [-0.3, -0.05, 0], 1.55, 1.5, 0.25, 0.2, pantsM, trimM, (e) => { footR = foot(e); });
+    const legL = limb(hips, [0.3, -0.05, 0], 1.55, 1.5, 0.25, 0.2, pantsM, trimM, (e) => { footL = foot(e); });
+    for (const leg of [legR, legL])                                       // knee-length pants over the socks
+      mesh(new THREE.CylinderGeometry(0.23, 0.21, 0.55, 14), pantsM, leg.lower, [0, -0.2, 0]);
+    legR.foot = footR; legL.foot = footL;
+    return { root, hips, spine, head, armR, armL, legR, legL };
+  }
+
+  const tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), tmpQ2 = new THREE.Quaternion();
+  function solveLimb(rig, L, targetLocal, poleLocal) {
+    // Two-bone IK in world space; targets and poles are given in the rig's root space.
+    const A = L.upper.getWorldPosition(new THREE.Vector3());
+    const T = rig.root.localToWorld(targetLocal.clone());
+    const pole = poleLocal.clone().applyQuaternion(rig.root.getWorldQuaternion(tmpQ)).normalize();
+    const AT = T.clone().sub(A);
+    const d = clamp(AT.length(), 0.05, L.l1 + L.l2 - 0.001);
+    const dir = AT.normalize();
+    const cosA = clamp((L.l1 * L.l1 + d * d - L.l2 * L.l2) / (2 * L.l1 * d), -1, 1);
+    const sinA = Math.sqrt(1 - cosA * cosA);
+    const perp = pole.clone().sub(dir.clone().multiplyScalar(pole.dot(dir)));
+    if (perp.lengthSq() < 1e-6) perp.set(0, 0, 1);
+    perp.normalize();
+    const u = dir.clone().multiplyScalar(cosA).add(perp.multiplyScalar(sinA)).normalize();
+    const B = A.clone().add(u.clone().multiplyScalar(L.l1));
+    const w = A.clone().add(dir.multiplyScalar(d)).sub(B).normalize();
+    L.upper.parent.getWorldQuaternion(tmpQ).invert();
+    L.upper.quaternion.setFromUnitVectors(DOWN, u.applyQuaternion(tmpQ));
+    L.upper.updateMatrixWorld(true);
+    L.upper.getWorldQuaternion(tmpQ2).invert();
+    L.lower.quaternion.setFromUnitVectors(DOWN, w.applyQuaternion(tmpQ2));
+    L.lower.updateMatrixWorld(true);
+  }
+  function aimFoot(rig, L, yaw, pitch) {
+    if (!L.foot) return;
+    const want = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch || 0, yaw, 0, "YXZ"));
+    want.premultiply(rig.root.getWorldQuaternion(tmpQ));
+    L.end.getWorldQuaternion(tmpQ2).invert();
+    L.foot.quaternion.copy(tmpQ2.multiply(want));
+  }
+
+  // A pose: hips position and yaw/pitch, spine yaw/pitch, foot and hand targets and the elbow and knee
+  // directions (poles), all in the rig's root space. Keyframes are joined with monotone cubic Hermite
+  // curves, so velocity stays continuous through every key and no limb overshoots its target.
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const CHANNELS = ["hips", "hipsYaw", "hipsPitch", "spineYaw", "spinePitch", "spineRoll", "footL", "footR", "footYawL", "footYawR",
+                    "toeL", "toeR", "handL", "handR", "poleHandL", "poleHandR", "poleKneeL", "poleKneeR", "look", "bat"];
+  const slope = (a, b, c, t0, t2) => ((b - a) * (c - b) <= 0 ? 0 : (c - a) / (t2 - t0));
+  function samplePoses(keys, time) {
+    const n = keys.length;
+    if (time <= keys[0][0]) return keys[0][1];
+    if (time >= keys[n - 1][0]) return keys[n - 1][1];
+    let k = 0;
+    while (time > keys[k + 1][0]) k++;
+    const [t0, A] = keys[k], [t1, B] = keys[k + 1];
+    const prev = keys[k - 1], next = keys[k + 2];
+    const dt = t1 - t0, u = (time - t0) / dt, u2 = u * u, u3 = u2 * u;
+    const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+    const herm = (pa, a, b, nb) => {
+      const m0 = prev ? slope(pa, a, b, prev[0], t1) : 0;
+      const m1 = next ? slope(a, b, nb, t0, next[0]) : 0;
+      return h00 * a + h10 * dt * m0 + h01 * b + h11 * dt * m1;
+    };
+    const out = {};
+    for (const c of CHANNELS) {
+      const a = A[c], b = B[c];
+      if (a === undefined || b === undefined) continue;
+      const pa = prev ? prev[1][c] ?? a : a, nb = next ? next[1][c] ?? b : b;
+      out[c] = a.isVector3 ? V(herm(pa.x, a.x, b.x, nb.x), herm(pa.y, a.y, b.y, nb.y), herm(pa.z, a.z, b.z, nb.z)) : herm(pa, a, b, nb);
+    }
+    return out;
+  }
+  // Left-handers use the right-handed keyframes mirrored: flip x, negate yaws and swap left and right.
+  function mirrorPose(a) {
+    const fx = (v) => (v && v.isVector3 ? V(-v.x, v.y, v.z) : v);
+    return { ...a, hips: fx(a.hips), hipsYaw: -a.hipsYaw, spineYaw: -a.spineYaw, spineRoll: -(a.spineRoll || 0), look: -(a.look || 0),
+             footL: fx(a.footR), footR: fx(a.footL), footYawL: -(a.footYawR || 0), footYawR: -(a.footYawL || 0),
+             toeL: a.toeR || 0, toeR: a.toeL || 0, handL: fx(a.handR), handR: fx(a.handL),
+             poleHandL: fx(a.poleHandR), poleHandR: fx(a.poleHandL), poleKneeL: fx(a.poleKneeR), poleKneeR: fx(a.poleKneeL),
+             bat: a.bat ? fx(a.bat) : a.bat };
+  }
+  const mirrorKeys = (keys) => keys.map(([t, k]) => [t, mirrorPose(k)]);
+
+  function applyPose(rig, pose) {
+    rig.hips.position.copy(pose.hips);
+    rig.hips.rotation.set(pose.hipsPitch || 0, pose.hipsYaw, 0, "YXZ");
+    rig.spine.rotation.set(pose.spinePitch, pose.spineYaw, pose.spineRoll || 0, "YXZ");
+    rig.root.updateMatrixWorld(true);
+    const fwd = V(Math.sin(pose.hipsYaw), 0.25, Math.cos(pose.hipsYaw));
+    const onGround = (v) => (v.y < 0.1 ? V(v.x, 0.1, v.z) : v);
+    solveLimb(rig, rig.legL, onGround(pose.footL), pose.poleKneeL || fwd);
+    solveLimb(rig, rig.legR, onGround(pose.footR), pose.poleKneeR || fwd);
+    aimFoot(rig, rig.legL, pose.footYawL, pose.toeL || 0);
+    aimFoot(rig, rig.legR, pose.footYawR, pose.toeR || 0);
+    const body = pose.hipsYaw + pose.spineYaw;
+    const back = V(-Math.sin(body), -0.6, -Math.cos(body));
+    solveLimb(rig, rig.armR, pose.handR, pose.poleHandR || back.clone().add(V(-0.7, 0, 0)));
+    solveLimb(rig, rig.armL, pose.handL, pose.poleHandL || back.clone().add(V(0.7, 0, 0)));
+    rig.head.rotation.set(-pose.spinePitch * 0.6, clamp((pose.look || 0) - body, -1.6, 1.6), 0, "YXZ");
+  }
+
+  // Pitcher delivery from the stretch, right-hander, root space: origin at the rubber on the mound,
+  // +z toward the plate, +x = pitcher's left (catcher's right). The release key puts the hand on this
+  // pitch's Statcast release point; the hips open before the shoulders (hip-shoulder separation).
+  function pitcherKeys(p) {
+    const ph = p.actual.phys || {};
+    const lefty = D.game.throws === "L";
+    const relX = (ph.release_pos_x ?? (lefty ? 1.6 : -1.6)) - pitcher.root.position.x;
+    // keys are written for a right-hander; a lefty's release x is mirrored here and mirrored back below
+    const rel = V(lefty ? -relX : relX, (ph.release_pos_z ?? 6.0) - MOUND_H, RUBBER - (ph.release_pos_y ?? 54.5));
+    const set = { hips: V(0, 3.0, 0.55), hipsYaw: -1.5, hipsPitch: 0, spineYaw: 0, spinePitch: 0.08, spineRoll: 0,
+                  footL: V(0.1, 0.1, 1.45), footR: V(0, 0.1, -0.05), footYawL: -1.1, footYawR: -1.57, toeL: 0, toeR: 0,
+                  handR: V(-0.55, 4.15, 0.62), handL: V(-0.5, 4.2, 0.7), poleHandR: V(0, -1, -1), poleHandL: V(0, -1, 1),
+                  poleKneeL: V(-1, 0.2, 0.2), poleKneeR: V(-1, 0.2, -0.2), look: 0 };
+    const rise = { ...set, hips: V(0.02, 3.08, 0.42), footL: V(-0.05, 0.75, 1.05), footYawL: -1.2,
+                   handR: V(-0.52, 4.35, 0.5), handL: V(-0.47, 4.4, 0.58) };
+    const lift = { ...rise, hips: V(0.05, 3.15, 0.25), hipsYaw: -1.7, spineYaw: 0.05, spinePitch: 0.02, footL: V(-0.3, 1.6, 0.4),
+                   footYawL: -1.3, handR: V(-0.5, 4.5, 0.32), handL: V(-0.45, 4.55, 0.4), poleKneeL: V(-1, 0.6, 0) };
+    const drop = { ...lift, hips: V(0.05, 3.0, 1.0), hipsYaw: -1.65, footL: V(-0.15, 1.05, 1.5), footYawL: -1.1,
+                   handR: V(-0.45, 4.05, 0.75), handL: V(-0.4, 4.1, 0.82), poleKneeL: V(-0.6, 0.3, 0.6) };
+    const brk = { ...drop, hips: V(0.08, 2.88, 2.0), hipsYaw: -1.55, spineYaw: -0.05, footL: V(0.1, 0.6, 3.3), footYawL: -0.7,
+                  footR: V(0, 0.1, 0.05), handR: V(0.05, 3.35, -0.35), handL: V(0.15, 4.35, 2.2),
+                  poleHandR: V(0.3, -0.3, -1), poleHandL: V(0.5, -1, 0.3), poleKneeL: V(-0.3, 0.2, 1) };
+    const swing = { ...brk, hips: V(0.1, 2.75, 2.9), hipsYaw: -1.35, spineYaw: -0.12, footL: V(0.25, 0.3, 4.8), footYawL: -0.4,
+                    footR: V(0, 0.15, 0.4), toeR: 0.2, handR: V(-0.35, 5.0, 0.3), handL: V(0.45, 4.6, 3.7),
+                    poleHandR: V(-0.5, 0.2, -1), poleHandL: V(1, -0.5, 0.2) };
+    const plant = { ...swing, hips: V(0.12, 2.6, 3.65), hipsYaw: -0.7, spineYaw: -0.85, spinePitch: 0.12, footL: V(0.3, 0.1, 5.9),
+                    footYawL: -0.2, footR: V(-0.05, 0.25, 1.1), toeR: 0.5, handR: V(-1.15, 5.35, 2.4), handL: V(0.7, 4.8, 4.8),
+                    poleHandR: V(-1, -0.25, -0.6), poleHandL: V(1, -0.3, 0.3), poleKneeL: V(0, 0.2, 1), poleKneeR: V(-0.6, 0, 0.6) };
+    const accel = { ...plant, hips: V(0.14, 2.55, 4.25), hipsYaw: -0.1, spineYaw: -0.15, spinePitch: 0.3, footR: V(-0.05, 0.35, 1.8),
+                    toeR: 0.75, footYawR: -1.0, handR: V(-1.0, 5.65, 3.75), handL: V(0.6, 4.4, 4.5), poleHandR: V(-1, -0.15, -0.1) };
+    const release = { ...accel, hips: V(0.15, 2.55, 4.7), hipsYaw: 0.15, spineYaw: 0.3, spinePitch: 0.55, footR: V(-0.05, 0.5, 2.4),
+                      toeR: 0.9, footYawR: -0.6, handR: rel, handL: V(0.55, 4.2, 4.3), poleHandR: V(-1, -0.35, 0.3), poleHandL: V(1, -0.6, -0.3) };
+    const decel = { ...release, hips: V(0.12, 2.45, 5.0), hipsYaw: 0.4, spineYaw: 0.4, spinePitch: 0.75, handR: V(0.15, 3.9, 6.2),
+                    footR: V(-0.2, 0.75, 3.1), poleHandR: V(-0.6, -0.5, 0.8) };
+    const follow = { ...decel, hips: V(0.05, 2.4, 5.25), hipsYaw: 0.6, spinePitch: 0.85, handR: V(1.15, 2.3, 5.7), handL: V(0.9, 3.4, 4.7),
+                     footR: V(-0.6, 0.9, 4.2), toeR: 0.4, footYawR: 0.1, poleHandR: V(-0.2, 0, 1), poleKneeR: V(0, 0.3, 1) };
+    const land = { ...follow, hips: V(-0.05, 2.6, 5.3), hipsYaw: 0.15, spineYaw: 0.05, spinePitch: 0.45, footR: V(-0.85, 0.1, 5.1),
+                   toeR: 0, footYawR: 0.2, handR: V(-0.3, 3.0, 6.0), handL: V(0.6, 3.4, 5.6), poleHandR: V(-1, -1, 0), poleHandL: V(1, -1, 0) };
+    const ready = { ...land, hips: V(-0.05, 2.85, 5.3), hipsYaw: 0, spineYaw: 0, spinePitch: 0.18, footL: V(0.75, 0.1, 5.9), footYawL: 0,
+                    footYawR: 0, handR: V(-0.5, 3.3, 6.0), handL: V(0.5, 3.4, 6.05) };
+    const keys = [[0, set], [0.22, rise], [0.5, lift], [0.66, drop], [0.78, brk], [0.88, swing], [0.96, plant], [1.03, accel],
+                  [DELIVERY.release, release], [1.16, decel], [1.34, follow], [1.6, land], [2.2, ready]];
+    return lefty ? mirrorKeys(keys) : keys;
+  }
+
+  // Batter, right-handed, root space: origin between the feet, +z toward the plate, +x = batter's left
+  // (toward the pitcher). Times are relative to the ball reaching the plate. The bat follows a real
+  // swing path: laid back, knob to the ball, flat through the zone, extension, then wrapped over the shoulder.
+  function batterKeys(p, swing) {
+    const keys = rightyBatterKeys(p, swing);
+    return p.stand === "L" ? mirrorKeys(keys) : keys;
+  }
+  function rightyBatterKeys(p, swing) {
+    const h = clamp(p.actual.z, 1.2, 4.2);
+    const tilt = clamp((h - 2.6) * 0.25, -0.5, 0.2);   // barrel dips for low pitches
+    const stance = { hips: V(0, 2.95, -0.05), hipsYaw: -0.2, hipsPitch: 0, spineYaw: -0.1, spinePitch: 0.22, spineRoll: 0,
+                     footL: V(1.2, 0.1, 0.05), footR: V(-1.2, 0.1, -0.05), footYawL: 0.15, footYawR: 0.05, toeL: 0, toeR: 0,
+                     handR: V(-0.45, 4.85, 0.4), handL: V(-0.35, 4.7, 0.42), poleHandR: V(-0.5, -1, -0.3), poleHandL: V(0.6, -1, 0.1),
+                     poleKneeL: V(0.3, 0.2, 1), poleKneeR: V(-0.3, 0.2, 1), look: 1.5, bat: V(-0.35, 0.85, -0.4) };
+    const load = { ...stance, hips: V(-0.25, 2.92, -0.05), hipsYaw: -0.42, spineYaw: -0.12, footL: V(1.3, 0.35, 0.05),
+                   handR: V(-0.8, 4.95, 0.22), handL: V(-0.7, 4.8, 0.25), bat: V(-0.55, 0.75, -0.38) };
+    const stride = { ...load, hips: V(0.05, 2.8, 0), hipsYaw: -0.35, footL: V(1.85, 0.1, 0.05), footYawL: 0.35, bat: V(-0.6, 0.72, -0.35) };
+    if (!swing) {
+      const check = { ...stride, hipsYaw: -0.25, handR: V(-0.72, 4.85, 0.28), handL: V(-0.62, 4.7, 0.3), bat: V(-0.5, 0.78, -0.37) };
+      const relax = { ...stance, hips: V(0, 2.9, 0) };
+      return [[-1.2, stance], [-0.55, load], [-0.3, stride], [-0.05, check], [0.5, relax], [1.2, stance]];
+    }
+    const launch = { ...stride, hips: V(0.15, 2.75, 0.02), hipsYaw: 0.15, spineYaw: -0.3, handR: V(-0.55, h + 1.05, 0.55),
+                     handL: V(-0.45, h + 0.95, 0.6), bat: V(-0.85, 0.4, -0.25) };
+    const slot = { ...launch, hipsYaw: 0.45, spineYaw: -0.05, handR: V(-0.1, h + 0.55, 0.95), handL: V(0.0, h + 0.48, 0.98),
+                   bat: V(-0.7, 0.05 + tilt, 0.7), toeR: 0.4, footYawR: 0.5 };
+    const contact = { ...slot, hips: V(0.3, 2.7, 0.05), hipsYaw: 0.75, spineYaw: 0.3, spinePitch: 0.28, handR: V(0.2, h + 0.35, 1.1),
+                      handL: V(0.32, h + 0.3, 1.08), bat: V(0.15, tilt, 1.0), toeR: 0.7, footYawR: 1.0, footR: V(-1.1, 0.25, 0.05), look: 1.2 };
+    const ext = { ...contact, hipsYaw: 0.9, spineYaw: 0.45, handR: V(0.85, h + 0.45, 0.95), handL: V(0.95, h + 0.42, 0.85),
+                  bat: V(0.85, 0.05 + tilt * 0.5, 0.5), look: 1.0 };
+    const over = { ...ext, handR: V(0.95, 4.6, 0.3), handL: V(0.85, 4.5, 0.22), bat: V(0.75, 0.45, -0.45),
+                   poleHandR: V(0, -1, 1), poleHandL: V(1, -0.5, -0.5) };
+    const finish = { ...over, hipsYaw: 0.95, spineYaw: 0.6, handR: V(0.55, 5.1, -0.05), handL: V(0.45, 5.0, -0.1),
+                     bat: V(-0.4, 0.45, -0.8), look: 0.8 };
+    return [[-1.2, stance], [-0.55, load], [-0.3, stride], [-0.15, launch], [-0.06, slot], [0, contact], [0.08, ext],
+            [0.17, over], [0.32, finish], [1.1, finish], [1.8, stance]];
+  }
+
+  function placeAthletes(p) {
+    const ph = p.actual.phys || {};
+    const throwsR = D.game.throws !== "L";
+    pitcher.root.position.set(clamp((ph.release_pos_x ?? (throwsR ? -1.6 : 1.6)) * 0.35, -1, 1), MOUND_H, -RUBBER);
+    const right = p.stand === "R";   // a right-handed batter stands on the catcher's left, facing +x
+    batter.root.position.set(right ? -2.75 : 2.75, 0, -0.9);
+    batter.root.rotation.y = right ? Math.PI / 2 : -Math.PI / 2;
+    pitcher.keys = pitcherKeys(p);
+    batter.keys = batterKeys(p, SWINGS.includes(p.actual.result));
+  }
+
+  function poseBat(time) {
+    const pose = samplePoses(batter.keys, time);
+    applyPose(batter, pose);
+    batter.root.updateMatrixWorld(true);
+    const hr = batter.armR.end.getWorldPosition(new THREE.Vector3()), hl = batter.armL.end.getWorldPosition(new THREE.Vector3());
+    const dir = pose.bat.clone().normalize();
+    dir.applyQuaternion(batter.root.getWorldQuaternion(tmpQ)).normalize();
+    const grip = hr.add(hl).multiplyScalar(0.5);
+    bat.position.copy(grip.add(dir.clone().multiplyScalar(1.3)));
+    bat.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  }
+
+  function setupScene() {
+    const canvas = el("view");
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(22, 16 / 10, 0.1, 4000);   // umpire cam, a few feet up and back
+    camera.position.set(0, 5.4, 14);
+    camera.lookAt(0, -2.8, -40);
+
+    scene.add(new THREE.HemisphereLight("#9fb6e0", "#1d3a22", 0.55));
+    const key = new THREE.DirectionalLight("#fff3dd", 1.35);
+    key.position.set(-40, 140, 55); key.target.position.set(0, 0, -30);
+    key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+    Object.assign(key.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 10, far: 400 });
+    key.shadow.bias = -0.0004;
+    scene.add(key, key.target);
+    const fill = new THREE.DirectionalLight("#bcd0ff", 0.35); fill.position.set(60, 80, -120); scene.add(fill);
+
+    buildStadium();
+    const home = D.game.pitcherTeam;
+    pitcher = makeAthlete(teamColors(home, true), { glove: D.game.throws === "L" ? "R" : "L" });
+    batter = makeAthlete(teamColors(D.game.battingTeam, false), { helmet: true });
+    scene.add(pitcher.root, batter.root);
+    bat = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.045, 2.75, 16), new THREE.MeshStandardMaterial({ color: "#d7b07a", roughness: 0.45 }));
+    bat.castShadow = true; scene.add(bat);
+    ball = new THREE.Mesh(new THREE.SphereGeometry(0.121, 24, 16), new THREE.MeshStandardMaterial({ map: ballTexture(), roughness: 0.5 }));
+    ball.castShadow = true; scene.add(ball);
+    const trailN = 10;
+    ballTrail = Array.from({ length: trailN }, (_, k) => {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8),
+        new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.22 * (1 - k / trailN), depthWrite: false }));
+      m.visible = false; scene.add(m); return m;
+    });
+    ballTrail.hist = [];
+    clock = new THREE.Clock();
+    resize();
+    new ResizeObserver(resize).observe(el("stage"));
+  }
+
+  function resize() {
+    const box = el("stage").getBoundingClientRect();
+    if (!renderer || box.width < 10) return;
+    renderer.setSize(box.width, box.height, false);
+    camera.aspect = box.width / box.height;
+    camera.fov = camera.aspect < 1.45 ? 25 : 22;
+    camera.updateProjectionMatrix();
+    drawOverlay();
+  }
+
+  // ------------------------------------------------------------------ pitch playback
+  function ballInHand() {
+    const hand = (D.game.throws === "L" ? pitcher.armL : pitcher.armR).end;
+    return hand.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, -0.12, 0.05));
+  }
+
+  function battedBall(p, start) {
+    const bb = p.actual.bb || {};
+    const v = (bb.launch_speed || 85) * 1.4667, la = ((bb.launch_angle ?? 10) * Math.PI) / 180;
+    const spray = bb.hc_x != null ? Math.atan2(bb.hc_x - 125.42, 198.27 - bb.hc_y) : 0;
+    const dirH = new THREE.Vector3(Math.sin(spray), 0, -Math.cos(spray));
+    return { start: start.clone(), vh: v * Math.cos(la), vz: v * Math.sin(la), dirH, ground: la < 8 };
+  }
+
+  function updateBall(time) {
+    // time is seconds since the start of the delivery (already scaled to playback speed)
+    const tr = anim.traj;
+    const rel = DELIVERY.release;
+    if (time < rel || !tr) { ball.position.copy(ballInHand()); trailOff(); return; }
+    const flightT = time - rel;
+    if (flightT <= tr.flight) {
+      const pos = tr.at(tr.t0 + flightT);
+      const blend = 1 - smooth(clamp(flightT / (tr.flight * 0.2), 0, 1));     // hand to the fitted release point
+      if (blend > 0 && anim.handAtRelease) pos.add(anim.handAtRelease.clone().sub(tr.at(tr.t0)).multiplyScalar(blend));
+      ball.position.copy(pos);
+      ball.rotation.x -= 0.9; ball.rotation.z += 0.3;
+      trailPush();
+      const mph = anim.mph;
+      el("mph").textContent = mph.toFixed(1);
+      return;
+    }
+    if (!anim.crossed) { anim.crossed = true; onCross(); }
+    const after = flightT - tr.flight;
+    const end = tr.at(tr.t1);
+    const r = P[i].actual.result;
+    if (r === "hit_into_play" && anim.hit) {
+      const h = anim.hit, t = after;
+      let horiz = h.vh * t * Math.exp(-0.35 * t), y;
+      if (h.ground) { y = Math.abs(Math.sin(t * 7)) * Math.max(0, 1.2 - t) + 0.12; horiz = h.vh * 0.65 * t * Math.exp(-0.6 * t); }
+      else y = h.start.y + h.vz * t - 16.1 * t * t;
+      if (y < 0.12) y = 0.12;
+      ball.position.copy(h.start).add(h.dirH.clone().multiplyScalar(horiz)); ball.position.y = y;
+      trailPush();
+    } else if (r === "foul" || r === "foul_tip" || r === "foul_bunt") {
+      const t = after;
+      ball.position.set(end.x + (end.x < 0 ? -1 : 1) * 22 * t, end.y + 28 * t - 16 * t * t, end.z + 30 * t);
+      trailPush();
+    } else {
+      const t = Math.min(after, 0.12);                               // into the catcher's mitt
+      ball.position.copy(end).add(new THREE.Vector3(0, 0, 18 * t));
+      if (after > 0.12) { ball.visible = false; trailOff(); } else trailPush();
+    }
+  }
+  function trailPush() {
+    const h = ballTrail.hist; h.unshift(ball.position.clone()); if (h.length > ballTrail.length) h.pop();
+    ballTrail.forEach((m, k) => { if (h[k + 1]) { m.visible = true; m.position.copy(h[k + 1]); } });
+  }
+  function trailOff() { ballTrail.hist.length = 0; ballTrail.forEach((m) => (m.visible = false)); }
+
+  function onCross() {
+    const p = P[i];
+    if (p.actual.result === "hit_into_play") anim.hit = battedBall(p, anim.traj.at(anim.traj.t1));
+    if (anim.mode === "pitch") {
+      outcomes.set(i, score(p));
+      phase = "reveal"; api.phase = phase;
+      render();
+    }
+  }
+
+  function startPitch(speed, replay) {
+    const p = P[i];
+    anim.mode = replay ? "replay" : "pitch";
+    anim.t = 0; anim.speed = speed; anim.crossed = false; anim.hit = null;
+    anim.traj = trajectory(p); anim.mph = p.actual.mph;
+    if (!anim.traj) {                                                  // fallback: straight line to the plate
+      const s = statcastToScene(-1.6, 54, 6), e = statcastToScene(p.actual.x, PLATE_FRONT, p.actual.z), fl = 60.5 / (p.actual.mph * 1.4667);
+      anim.traj = { at: (t) => s.clone().lerp(e, clamp(t / fl, 0, 1)), t0: 0, t1: fl, flight: fl };
+    }
+    placeAthletes(p);
+    const relPose = samplePoses(pitcher.keys, DELIVERY.release);
+    applyPose(pitcher, relPose); pitcher.root.updateMatrixWorld(true);
+    anim.handAtRelease = ballInHand();
+    ball.visible = true; trailOff();
+    el("speedo").hidden = false; el("mph").textContent = "—";
+    drawOverlay();
+  }
+
+  function frame() {
+    const dt = Math.min(clock.getDelta(), 0.05);
+    fpsTick(dt);
+    if (anim.mode === "scrub") { renderer.render(scene, camera); requestAnimationFrame(frame); return; }
+    const p = P[i];
+    if (anim.mode === "pitch" || anim.mode === "replay") {
+      anim.t += dt * anim.speed;
+      const total = DELIVERY.release + anim.traj.flight;
+      applyPose(pitcher, samplePoses(pitcher.keys, anim.t));
+      poseBat(anim.t - total);
+      updateBall(anim.t);
+      if (anim.t > total + (p.actual.result === "hit_into_play" ? 2.6 : 1.4)) {
+        anim.mode = "done";
+        if (phase === "pitching") { outcomes.set(i, score(p)); phase = "reveal"; api.phase = phase; render(); }
+      }
+    } else if (anim.mode === "idle") {
+      anim.t += dt;
+      const breathe = Math.sin(anim.t * 1.6) * 0.02;
+      const pose = { ...pitcher.keys[0][1] }; pose.hips = pose.hips.clone().add(V(0, breathe, 0));
+      applyPose(pitcher, pose);
+      const bk = batter.keys[0][1];
+      const wag = { ...bk, bat: bk.bat.clone().add(V(Math.sin(anim.t * 2.2) * 0.12, 0, Math.cos(anim.t * 2.2) * 0.1)) };
+      const saved = batter.keys; batter.keys = [[0, wag]]; poseBat(0); batter.keys = saved;
+      ball.visible = true; ball.position.copy(ballInHand());
+    }
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+
+  let fAcc = 0, fN = 0;
+  function fpsTick(dt) { fAcc += dt; fN++; if (fAcc >= 1) { api.fps = Math.round(fN / fAcc); fAcc = 0; fN = 0; } }
+
+  // ------------------------------------------------------------------ strike-zone overlay
+  function project(x, z) {
+    const v = statcastToScene(x, PLATE_FRONT, z).project(camera);
+    const box = el("stage").getBoundingClientRect();
+    return [((v.x + 1) / 2) * box.width, ((1 - v.y) / 2) * box.height];
+  }
+  function zonePolys(p) {
+    const top = p.actual.szTop || 3.4, bot = p.actual.szBot || 1.6, mid = (top + bot) / 2;
+    const oT = top + OUTER_PAD, oB = Math.max(0.35, bot - OUTER_PAD), H = HALF_PLATE, O = OUTER_X, w = (2 * H) / 3, h = (top - bot) / 3;
+    const Z = {
+      // Zones 11-14 are the L-shaped regions outside the strike zone; the strike zone is cut out of them.
+      11: [[-O, oT], [0, oT], [0, top], [-H, top], [-H, mid], [-O, mid]],
+      12: [[0, oT], [O, oT], [O, mid], [H, mid], [H, top], [0, top]],
+      13: [[-O, mid], [-H, mid], [-H, bot], [0, bot], [0, oB], [-O, oB]],
+      14: [[H, mid], [O, mid], [O, oB], [0, oB], [0, bot], [H, bot]],
+    };
+    for (let k = 0; k < 9; k++) {
+      const r = Math.floor(k / 3), c = k % 3, x0 = -H + c * w, z1 = top - r * h;
+      Z[k + 1] = [[x0, z1], [x0 + w, z1], [x0 + w, z1 - h], [x0, z1 - h]];
+    }
+    const label = {
+      11: [-O + 0.18, oT - 0.22, "start"], 12: [O - 0.18, oT - 0.22, "end"],
+      13: [-O + 0.18, oB + 0.3, "start"], 14: [O - 0.18, oB + 0.3, "end"],
+    };
+    for (let k = 1; k <= 9; k++) { const pts = Z[k]; label[k] = [(pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[2][1]) / 2, "middle"]; }
+    return { Z, label, top, bot };
+  }
+
+  function drawOverlay() {
+    if (!camera) return;
+    const svg = el("overlay");
+    const box = el("stage").getBoundingClientRect();
+    svg.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
+    const p = P[i], { Z, label, top, bot } = zonePolys(p);
+    const revealed = phase === "reveal", pitching = phase === "pitching";
+    const probs = p.model.zone, maxP = Math.max(...probs);
+    const visible = (showModel || revealed) && !pitching;
+    const cellPx = project(HALF_PLATE, (top + bot) / 2)[0] - project(HALF_PLATE / 3, (top + bot) / 2)[0];
+    const fs = clamp(Math.min(box.width / 62, cellPx / 3.6), 8, 15);   // labels must fit inside a zone cell
+    const pts = (poly) => poly.map(([x, z]) => project(x, z).map((v) => v.toFixed(1)).join(",")).join(" ");
+    let html = "";
+    for (const z of [11, 12, 13, 14, 1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+      const j = D.zoneClasses.indexOf(z);
+      const a = pitching ? 0.03 : visible ? 0.08 + 0.52 * (probs[j] / maxP) : 0.05;
+      const [lx, lz, anchor] = label[z], [tx, ty] = project(lx, lz);
+      html += `<g class="zone-cell" data-zone="${z}" tabindex="${phase === "call" ? 0 : -1}" role="button" aria-label="Zone ${z}${visible ? ", model " + pct(probs[j]) : ""}">
+        <polygon points="${pts(Z[z])}" fill="${visible ? "#ff6a3d" : "#ffffff"}" fill-opacity="${a.toFixed(3)}"
+          stroke="rgba(238,242,248,${z <= 9 ? 0.5 : 0.28})" stroke-width="1.2"></polygon>
+        ${pitching ? "" : `<text x="${tx}" y="${ty - (visible ? fs * 0.35 : -fs * 0.3)}" text-anchor="${anchor}" font-family="IBM Plex Mono, monospace" font-size="${fs * 0.78}" fill="rgba(238,242,248,0.75)">${z}</text>`}
+        ${visible ? `<text x="${tx}" y="${ty + fs * 0.85}" text-anchor="${anchor}" font-family="IBM Plex Mono, monospace" font-size="${fs}" font-weight="500" fill="#eef2f8">${pct(probs[j])}</text>` : ""}
+      </g>`;
+    }
+    html += `<polygon points="${pts([[-HALF_PLATE, top], [HALF_PLATE, top], [HALF_PLATE, bot], [-HALF_PLATE, bot]])}" fill="none" stroke="#eef2f8" stroke-width="2.2" opacity="${pitching ? 0.5 : 0.95}"></polygon>`;
+    const outline = (z, color, dash) => `<polygon points="${pts(Z[z])}" fill="none" stroke="${color}" stroke-width="3" ${dash ? `stroke-dasharray="${dash}"` : ""}></polygon>`;
+    if (guess.zone && !pitching) html += outline(guess.zone, "#eef2f8", "7 5");
+    if (revealed) html += outline(p.actual.zone, "#3fc28f");
+    P.forEach((q, k) => {                                          // earlier pitches of this at-bat
+      if (q.ab !== p.ab || k >= i) return;
+      const [x, y] = project(q.actual.x, q.actual.z), r = fs * 0.75;
+      html += `<circle cx="${x}" cy="${y}" r="${r}" fill="${SAVANT[q.actual.type] || "#8a94a6"}" fill-opacity="0.9" stroke="#0a1322" stroke-width="1.5"></circle>
+        <text x="${x}" y="${y + r * 0.42}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="${r * 1.1}" font-weight="500" fill="#0a1322">${q.n}</text>`;
+    });
+    if (revealed) {
+      const [x, y] = project(p.actual.x, p.actual.z);
+      html += `<circle cx="${x}" cy="${y}" r="${fs * 1.15}" fill="none" stroke="${SAVANT[p.actual.type] || "#eef2f8"}" stroke-width="3.5"></circle>`;
+    }
+    svg.innerHTML = html;
+    svg.querySelectorAll(".zone-cell").forEach((g) => {
+      const pick = () => { if (phase !== "call") return; const z = Number(g.dataset.zone); guess.zone = guess.zone === z ? null : z; render(); };
+      g.addEventListener("click", pick);
+      g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+    });
+  }
+
+  // ------------------------------------------------------------------ panels
+  function scorebug(p) {
+    const bases = `<svg width="38" height="30" viewBox="0 0 38 30" aria-hidden="true">
+      ${[[19, 3, p.bases[1]], [30, 14, p.bases[0]], [8, 14, p.bases[2]]].map(([x, y, on]) =>
+        `<rect x="${x - 6}" y="${y - 6}" width="12" height="12" transform="rotate(45 ${x} ${y})"
+          fill="${on ? "#ff6a3d" : "none"}" stroke="${on ? "#ff6a3d" : "#9aa8c0"}" stroke-width="1.5"></rect>`).join("")}</svg>`;
+    const dots = (n, max) => `<span class="dots">${Array.from({ length: max }, (_, k) => `<span class="dot${k < n ? " on" : ""}"></span>`).join("")}</span>`;
+    const s = el("scorebug");
+    s.innerHTML = `
+      <div class="teams"><div><span>${D.game.battingTeam}</span><span class="num">${p.battingScore}</span></div>
+        <div><span>${D.game.pitcherTeam}</span><span class="num">${p.pitcherScore}</span></div></div>
+      <div class="inning">${p.half === "Top" ? "▲" : "▼"}${p.inning}</div>
+      <div class="bases">${bases}</div>
+      <div class="count"><span class="big">${p.balls}-${p.strikes}</span>${dots(p.outs, 3)}</div>`;
+    s.setAttribute("aria-label", `${D.game.battingTeam} ${p.battingScore}, ${D.game.pitcherTeam} ${p.pitcherScore}, ` +
+      `${p.half === "Top" ? "top" : "bottom"} of the ${ordinal(p.inning)}, count ${p.balls}-${p.strikes}, ${p.outs} out`);
+  }
+
+  function modelBlock(p) {
+    const box = el("modelBlock");
+    if (!showModel && phase === "call") {
+      box.innerHTML = `<div class="hidden-note">Model read is hidden. Make your call first; it appears after the pitch.</div>`;
+      return;
+    }
+    const rows = D.typeClasses.map((c, j) => ({ c, m: p.model.type[j], l: p.lookup.type[j] }))
+      .filter((r) => D.arsenal.includes(r.c) || r.m >= 0.02).sort((a, b) => b.m - a.m).slice(0, 6);
+    const zTop = p.model.zone.map((v, j) => [D.zoneClasses[j], v]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    box.innerHTML = `<div class="bars">${rows.map((r) => `
+        <div class="bar-row" title="${D.pitchNames[r.c] || r.c}: model ${pct(r.m)}, count table ${pct(r.l)}">
+          <span class="code"><span class="swatch" style="background:${SAVANT[r.c] || "#8a94a6"}"></span>${r.c}</span>
+          <span class="track"><span class="fill" style="width:${(r.m * 100).toFixed(1)}%"></span>
+            <span class="tick" style="left:calc(${(r.l * 100).toFixed(1)}% - 1px)"></span></span>
+          <span class="pct">${pct(r.m)}</span></div>`).join("")}</div>
+      <div class="legend"><span><i class="lf"></i>LightGBM</span><span><i class="lt"></i>Pitcher × count table</span>
+        <span>Likely zones: ${zTop.map(([z, v]) => `<b>${z}</b> ${pct(v)}`).join(" · ")}</span></div>`;
+  }
+
+  function chips() {
+    const box = el("typeChips");
+    box.innerHTML = D.arsenal.map((c, k) => `
+      <button class="chip" type="button" data-type="${c}" aria-pressed="${guess.type === c}" ${phase !== "call" ? "disabled" : ""}
+        title="${D.pitchNames[c] || c} (key ${k + 1})"><span class="swatch" style="background:${SAVANT[c] || "#8a94a6"}"></span>${c}</button>`).join("");
+    box.querySelectorAll(".chip").forEach((b) => b.addEventListener("click", () => {
+      if (phase !== "call") return;
+      guess.type = guess.type === b.dataset.type ? null : b.dataset.type; render();
+    }));
+    el("zoneHint").innerHTML = phase === "call"
+      ? `Pick a pitch type, then click a zone on the plate.${guess.zone ? ` Zone <b>${guess.zone}</b> selected.` : ""}`
+      : `Your call: <b>${guess.type || "no type"}</b>, zone <b>${guess.zone || "none"}</b>.`;
+  }
+
+  function verdicts() {
+    const box = el("verdicts");
+    if (phase !== "reveal") { box.hidden = true; return; }
+    const v = outcomes.get(i);
+    const mark = (ok) => `<span class="${ok ? "ok" : "no"}">${ok ? "✓" : "✗"}</span>`;
+    const dash = `<span class="meta">–</span>`;
+    box.hidden = false;
+    box.innerHTML = `
+      <div class="verdict"><span class="who">You</span>
+        <span class="line">Type ${v.user.type === null ? dash : mark(v.user.type)}</span>
+        <span class="line">Zone ${v.user.zone === null ? dash : mark(v.user.zone)}</span></div>
+      <div class="verdict"><span class="who">Model</span>
+        <span class="line">Type ${mark(v.model.type)} <span class="meta">#${v.model.typeRank + 1}</span></span>
+        <span class="line">Zone ${mark(v.model.zone)} <span class="meta">#${v.model.zoneRank + 1}</span></span></div>
+      <div class="verdict"><span class="who">Count table</span>
+        <span class="line">Type ${mark(v.lookup.type)} <span class="meta">#${v.lookup.typeRank + 1}</span></span>
+        <span class="line">Zone ${mark(v.lookup.zone)} <span class="meta">#${v.lookup.zoneRank + 1}</span></span></div>`;
+  }
+
+  function banner(p) {
+    const b = el("banner");
+    if (phase === "call") {
+      b.innerHTML = `<span class="prompt">${p.balls}-${p.strikes}, ${p.outs} out. What is ${D.game.pitcher.split(" ").pop()} throwing, and where?</span>`;
+      return;
+    }
+    if (phase === "pitching") { b.innerHTML = `<span class="prompt">Here's the pitch…</span>`; return; }
+    const a = p.actual;
+    b.innerHTML = `
+      <span class="pitch" style="color:${SAVANT[a.type] || "#eef2f8"}">${D.pitchNames[a.type] || a.type}</span>
+      <span class="meta">${a.mph.toFixed(1)} mph · zone ${a.zone}</span>
+      <span>${RESULT[a.result] || a.result}</span>
+      <span class="spacer"></span>
+      <button class="btn" id="replayBtn" type="button">Slow-mo replay</button>
+      ${a.des ? `<span class="des">${a.des}</span>` : ""}`;
+    el("replayBtn").addEventListener("click", () => startPitch(0.3, true));
+  }
+
+  function abList(p) {
+    const list = el("abList");
+    if (!p.earlier.length) { list.innerHTML = `<li class="empty">First pitch of the at-bat.</li>`; return; }
+    list.innerHTML = p.earlier.map((e, k) => `
+      <li><span class="n">${k + 1}</span>
+        <span class="t"><span class="swatch" style="background:${SAVANT[e.type] || "#8a94a6"}"></span>${e.type}</span>
+        <span class="v">${e.mph ? e.mph.toFixed(1) : ""}</span>
+        <span class="r">${RESULT[e.result] || e.result}${e.zone ? ` · zone ${e.zone}` : ""}</span></li>`).join("");
+  }
+
+  function tally() {
+    const v = [...outcomes.values()], n = v.length;
+    const frac = (f) => { const xs = v.filter((o) => f(o) !== null); return xs.length ? `${xs.filter(f).length}/${xs.length}` : "–"; };
+    const rate = (f) => (n ? Math.round((100 * v.filter(f).length) / n) + "%" : "–");
+    el("tally").innerHTML = `
+      <div><span class="k">Pitch</span><span class="v">${i + 1} / ${P.length}</span></div>
+      <div><span class="k">You: type</span><span class="v">${frac((o) => o.user.type)}</span></div>
+      <div><span class="k">You: zone</span><span class="v">${frac((o) => o.user.zone)}</span></div>
+      <div><span class="k">Model: type top-1</span><span class="v">${rate((o) => o.model.type)}</span></div>
+      <div><span class="k">Model: type top-2</span><span class="v">${rate((o) => o.model.typeRank < 2)}</span></div>
+      <div><span class="k">Count table: type</span><span class="v">${rate((o) => o.lookup.type)}</span></div>`;
+  }
+
+  function render() {
+    const p = P[i];
+    el("gameline").innerHTML = `<b>${D.game.battingTeam} @ ${D.game.pitcherTeam}</b> · ${new Date(D.game.date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} · test-period game, never seen in training`;
+    el("matchup").innerHTML = `
+      <div><div class="who">${D.game.pitcher}</div><div class="role">${D.game.throws}HP · ${D.game.pitcherTeam}</div></div>
+      <div class="vs">vs</div>
+      <div class="right"><div class="who">${p.batter}</div><div class="role">Bats ${p.stand} · ${D.game.battingTeam}</div></div>`;
+    el("pitchmeta").textContent = `At-bat ${p.ab} · pitch ${p.n} of the at-bat · game pitch ${p.gamePitch} · time through order ${p.tto}`;
+    scorebug(p); modelBlock(p); chips(); verdicts(); banner(p); abList(p); tally(); drawOverlay();
+    el("throwBtn").disabled = phase !== "call";
+    el("nextBtn").disabled = phase !== "reveal" || i === P.length - 1;
+    el("prevBtn").disabled = i === 0 || phase === "pitching";
+    el("abSelect").value = String(p.ab);
+    el("abSelect").disabled = phase === "pitching";
+  }
+
+  function score(p) {
+    const ti = D.typeClasses.indexOf(p.actual.type), zi = D.zoneClasses.indexOf(p.actual.zone);
+    return {
+      user: { type: guess.type === null ? null : guess.type === p.actual.type, zone: guess.zone === null ? null : guess.zone === p.actual.zone },
+      model: { type: argmax(p.model.type) === ti, typeRank: rank(p.model.type, ti), zone: argmax(p.model.zone) === zi, zoneRank: rank(p.model.zone, zi) },
+      lookup: { type: argmax(p.lookup.type) === ti, typeRank: rank(p.lookup.type, ti), zone: argmax(p.lookup.zone) === zi, zoneRank: rank(p.lookup.zone, zi) },
+    };
+  }
+
+  function throwPitch() {
+    if (phase !== "call" || !renderer) return;
+    phase = "pitching"; api.phase = phase;
+    render();
+    startPitch(1, false);
+  }
+
+  function go(k) {
+    if (phase === "pitching") return;
+    i = clamp(k, 0, P.length - 1);
+    phase = outcomes.has(i) ? "reveal" : "call"; api.phase = phase;
+    guess = { type: null, zone: null };
+    if (renderer) { placeAthletes(P[i]); anim.mode = "idle"; trailOff(); ball.visible = true; el("speedo").hidden = true; }
+    render();
+  }
+
+  // ------------------------------------------------------------------ wiring
+  const abs = [...new Set(P.map((p) => p.ab))];
+  el("abSelect").innerHTML = abs.map((ab) => {
+    const p = P.find((q) => q.ab === ab);
+    return `<option value="${ab}">At-bat ${ab}: ${p.batter} (${p.half === "Top" ? "▲" : "▼"}${p.inning}, ${p.outs} out)</option>`;
+  }).join("");
+  el("abSelect").addEventListener("change", (e) => go(P.findIndex((q) => q.ab === Number(e.target.value))));
+  el("throwBtn").addEventListener("click", throwPitch);
+  el("nextBtn").addEventListener("click", () => go(i + 1));
+  el("prevBtn").addEventListener("click", () => go(i - 1));
+  el("showModel").addEventListener("change", (e) => { showModel = e.target.checked; render(); });
+  document.addEventListener("keydown", (e) => {
+    if (["SELECT", "INPUT", "BUTTON"].includes(e.target.tagName)) return;
+    if (e.target.closest && e.target.closest(".zone-cell")) return;
+    if (e.key === "Enter") { e.preventDefault(); if (phase === "call") throwPitch(); else if (phase === "reveal") go(i + 1); }
+    else if (/^[1-9]$/.test(e.key) && phase === "call") { const c = D.arsenal[Number(e.key) - 1]; if (c) { guess.type = guess.type === c ? null : c; render(); } }
+    else if (e.key === "ArrowRight" && phase === "reveal") go(i + 1);
+    else if (e.key === "ArrowLeft") go(i - 1);
+  });
+  el("footnote").textContent = "Model: LightGBM refit on 2023 to mid-2026, pre-pitch information only. " +
+    "Pitch path, speed, location and result replay the real Statcast record of each pitch.";
+  window.addEventListener("error", (e) => api.errors.push(String(e.message)));
+
+  api.throwPitch = throwPitch; api.go = go;
+  api.pick = (type, zone) => { guess = { type, zone }; render(); };
+  api.state = () => ({ i, phase, anim: anim.mode, t: anim.t, outcomes: outcomes.size });
+  api.setPause = (t) => { anim.speed = t; };
+  // Inspection hooks: freeze the delivery at time t (seconds from the set position) and move the camera.
+  api.scrub = (t) => {
+    const p = P[i];
+    anim.mode = "scrub"; placeAthletes(p);
+    const tr = trajectory(p), total = DELIVERY.release + tr.flight;
+    applyPose(pitcher, samplePoses(pitcher.keys, t)); poseBat(t - total);
+    ball.visible = true;
+    if (t < DELIVERY.release) ball.position.copy(ballInHand()); else ball.position.copy(tr.at(tr.t0 + Math.min(t - DELIVERY.release, tr.flight)));
+    return total;
+  };
+  api.cam = (name) => {
+    const C = { ump: [[0, 5.4, 14], [0, -2.8, -40]], pitcherSide: [[38, 5.5, -52], [0, 3.6, -56]],
+                batterSide: [P[i].stand === "R" ? -16 : 16, 4.6, -14], };
+    if (name === "batterSide") { camera.position.set(...C.batterSide); camera.lookAt(P[i].stand === "R" ? -2.3 : 2.3, 3.0, -0.6); }
+    else { camera.position.set(...C[name][0]); camera.lookAt(...C[name][1]); }
+  };
+
+  const hot = window.claude && window.claude.hot;
+  const start = (saved) => {
+    if (saved && Array.isArray(saved.outcomes)) saved.outcomes.forEach(([k, v]) => outcomes.set(k, v));
+    if (saved && typeof saved.i === "number") { i = saved.i; phase = outcomes.has(i) ? "reveal" : "call"; }
+    if (hot && hot.snapshot) hot.snapshot(() => ({ i, outcomes: [...outcomes.entries()] }));
+    if (window.THREE) {
+      try {
+        setupScene();
+        placeAthletes(P[i]);
+        el("loading").hidden = true;
+        requestAnimationFrame(frame);
+        api.ready = true;
+      } catch (err) {
+        el("loading").textContent = "3D view unavailable in this browser.";
+        api.errors.push(String(err && err.message));
+      }
+    } else {
+      el("loading").textContent = "Couldn't load the 3D engine. Check your connection and reload.";
+    }
+    render();
+  };
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>
