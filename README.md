@@ -48,8 +48,19 @@ steps before it.
 | 6. Hyperparameter search on validation | `python src/tune.py` | `results/tuning.csv` |
 | 7. Refit on train + validation, score test once, bootstrap significance (phase 2) | `python src/test.py` | `results/test_metrics.csv`, `significance.csv`, `phase1_trees.json` |
 | 8. Figures and example predictions | `python src/figures.py` | `results/figures/`, `results/pitcher_predictability.csv`, `results/examples.csv` |
+| 9. Demo data for one test-period game | `python src/demo_data.py` | `demo/data.js` |
 
 Leakage and sanity tests check the built features: run `pytest`.
+
+## Demo
+
+`demo/index.html` replays a test-period game pitch by pitch from the umpire's view
+(default: Logan Gilbert vs HOU, 2026-09-22). Before each pitch it shows the final
+LightGBM's pitch-type odds and a heat map over the 13 zones, next to the
+pitcher-by-count lookup. You call the pitch, then it is thrown along its real
+Statcast path and speed and scored for you, the model and the lookup. Open the
+file in a browser; it needs an internet connection to load Three.js. To replay
+another game of a core pitcher, run `python src/demo_data.py --game <game_pk>`.
 
 ## Splits
 
@@ -78,6 +89,7 @@ tests/      leakage and sanity tests
 notebooks/  data exploration
 data/       raw and processed data (not in git; rebuilt by steps 1-3)
 results/    tables and figures used in the report
+demo/       at-bat replay demo (index.html, data from src/demo_data.py)
 ```
 
 ## Data
